@@ -1,0 +1,89 @@
+name: API tests
+
+on:
+  push:
+  # The API lives in another repository, so changes to it are picked up by the daily run
+  # or by starting this workflow by hand for a branch of the API.
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+    inputs:
+      api_ref:
+        description: Branch, tag or commit of the API to test
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    name: Run the suite against the booking API
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      API_SRC: ./api-under-test
+    steps:
+      - name: Check out the test suite
+        uses: actions/checkout@v7
+
+      - name: Check out the API under test
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.API_REPOSITORY || 'etornam-ahiataku/spring-web-c-kakum-lodge' }}
+          ref: ${{ inputs.api_ref || 'main' }}
+          path: api-under-test
+
+      - name: Record the versions being tested
+        run: |
+          echo "API_COMMIT=$(git -C api-under-test rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "SUITE_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build the API and the suite
+        run: docker compose build
+
+      # Fails the build if any test fails: the container exits with the suite's own result.
+      - name: Run the REST Assured suite
+        run: docker compose up --exit-code-from tests
+
+      - name: Run the Postman collection
+        if: ${{ !cancelled() }}
+        run: docker compose --profile postman run --rm newman
+
+      - name: Show the API log
+        if: failure()
+        run: docker compose logs api
+
+      - name: Write the run summary
+        if: ${{ !cancelled() }}
+        run: |
+          summary=test-output/allure-report/summary.json
+          {
+            echo "## Kakum Lodge API tests"
+            echo "API commit \`$API_COMMIT\`, suite commit \`$SUITE_COMMIT\`"
+            echo
+            if [ -f "$summary" ]; then
+              jq -r '"| Total | Passed | Failed | Broken |\n|---|---|---|---|\n| \(.stats.total // 0) | \(.stats.passed // 0) | \(.stats.failed // 0) | \(.stats.broken // 0) |"' "$summary"
+            else
+              echo "The suite did not produce a report."
+            fi
+            echo
+            echo "Download **allure-report** below and open \`index.html\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the Allure report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: test-output/allure-report
+          if-no-files-found: error
+
+      - name: Publish the raw test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: |
+            test-output/surefire-reports
+            test-output/allure-results
+          if-no-files-found: error
