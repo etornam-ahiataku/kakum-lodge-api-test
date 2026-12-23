@@ -5,11 +5,10 @@
 **130 tests, all passing** against API commit `4722616`, plus a Postman run of 38 requests and 93
 checks with no failures. The retry-safety guarantee and the conflict check both hold today.
 
-Sample reports (download and open in a browser):
+The full Allure report is published by every pipeline run as the `allure-report` artifact. Screenshots:
 
-* [docs/sample-report/index.html](docs/sample-report/index.html): the real API, everything passing.
-* [docs/sample-report-with-failures/index.html](docs/sample-report-with-failures/index.html): a
-  deliberately broken copy of the API, to show what a failure looks like.
+* [All tests passing](docs/images/allure-all-passing.jpg) against the real API.
+* [Failure detail](docs/images/allure-failure-detail.jpg) from a deliberately broken copy of the API.
 
 ## Can these tests actually fail?
 
