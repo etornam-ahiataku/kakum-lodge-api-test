@@ -123,7 +123,7 @@ class CabinApiTest extends ApiTest {
 
     // ---- invalid input ----
 
-    @ParameterizedTest(name = "{0} = {1} is refused: {2}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0} = {1} is refused: {2}")
     @CsvSource(nullValues = "null", value = {
             "name,        '',   must not be blank",
             "name,        ' ',  must not be blank",
@@ -177,7 +177,7 @@ class CabinApiTest extends ApiTest {
 
     // ---- unknown and non-numeric ids ----
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
     @DisplayName("An unknown cabin is 404")
     void unknownCabinIs404(Method method) {
@@ -186,7 +186,7 @@ class CabinApiTest extends ApiTest {
                 .then().spec(notFound("Cabin " + UNKNOWN_ID));
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
     @DisplayName("A cabin id that is not a number is 400")
     void nonNumericIdIs400(Method method) {

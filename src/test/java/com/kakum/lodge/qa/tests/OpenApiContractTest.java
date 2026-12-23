@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 @DisplayName("Published OpenAPI description")
 class OpenApiContractTest extends ApiTest {
 
-    @ParameterizedTest(name = "{0} {1} documents {2}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0} {1} documents {2}")
     @CsvSource({
             "get,    /api/cabins,                        200",
             "post,   /api/cabins,                        201 400",

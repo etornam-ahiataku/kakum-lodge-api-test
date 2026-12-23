@@ -65,7 +65,7 @@ class OverlapConflictTest extends ApiTest {
                 .body("checkOut", contains(TAKEN_TO.toString()));
     }
 
-    @ParameterizedTest(name = "{0}: D+{1} to D+{2}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0}: D+{1} to D+{2}")
     @CsvSource({
             "the same dates,           10, 15",
             "overlapping the start,     8, 12",
@@ -86,7 +86,7 @@ class OverlapConflictTest extends ApiTest {
         assertThat(fixtures.bookingIdsOf(cabinId)).containsExactly(existing);
     }
 
-    @ParameterizedTest(name = "{0}: D+{1} to D+{2}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0}: D+{1} to D+{2}")
     @CsvSource({
             "leaving the day the other guest arrives, 8, 10",
             "arriving the day the other guest leaves, 15, 17"})

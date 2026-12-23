@@ -137,7 +137,7 @@ class FrontDeskBookingApiTest extends ApiTest {
 
     // ---- invalid input ----
 
-    @ParameterizedTest(name = "{0} = {1} is refused: {2}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0} = {1} is refused: {2}")
     @CsvSource(nullValues = "null", value = {
             "cabinId,   null, must not be null",
             "checkIn,   null, must not be null",
@@ -157,7 +157,7 @@ class FrontDeskBookingApiTest extends ApiTest {
         assertThat(fixtures.bookingIdsOf(cabinId)).isEmpty();
     }
 
-    @ParameterizedTest(name = "check-out {0} day(s) after check-in")
+    @ParameterizedTest(quoteTextArguments = false, name = "check-out {0} day(s) after check-in")
     @ValueSource(ints = {0, -1})
     @DisplayName("Check-out on or before check-in is refused, and nothing is created")
     void refusesCheckOutNotAfterCheckIn(int nights) {
@@ -230,7 +230,7 @@ class FrontDeskBookingApiTest extends ApiTest {
                 .then().spec(notFound("Cabin " + UNKNOWN_ID));
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
     @DisplayName("An unknown booking is 404")
     void unknownBookingIs404(Method method) {
@@ -241,7 +241,7 @@ class FrontDeskBookingApiTest extends ApiTest {
                 .then().spec(notFound("Booking " + UNKNOWN_ID));
     }
 
-    @ParameterizedTest(name = "{0}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
     @DisplayName("A booking id that is not a number is 400")
     void nonNumericIdIs400(Method method) {

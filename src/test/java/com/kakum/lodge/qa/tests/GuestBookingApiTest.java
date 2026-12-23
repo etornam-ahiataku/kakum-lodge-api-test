@@ -129,7 +129,7 @@ class GuestBookingApiTest extends ApiTest {
                 .body("guestName", equalTo(name));
     }
 
-    @ParameterizedTest(name = "{0} characters")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0} characters")
     @ValueSource(ints = {8, 64})
     @DisplayName("The shortest and longest allowed Idempotency-Key are accepted")
     void acceptsBoundaryKeys(int length) {
@@ -143,7 +143,7 @@ class GuestBookingApiTest extends ApiTest {
 
     // ---- invalid input ----
 
-    @ParameterizedTest(name = "{0} = {1} is refused: {2}")
+    @ParameterizedTest(quoteTextArguments = false, name = "{0} = {1} is refused: {2}")
     @CsvSource(nullValues = "null", value = {
             "checkIn,   null,         must not be null",
             "checkOut,  null,         must not be null",
@@ -176,7 +176,7 @@ class GuestBookingApiTest extends ApiTest {
                 .then().spec(badRequest(Map.of("guestName", "size must be between 0 and 100")));
     }
 
-    @ParameterizedTest(name = "check-out {0} day(s) after check-in")
+    @ParameterizedTest(quoteTextArguments = false, name = "check-out {0} day(s) after check-in")
     @ValueSource(ints = {0, -1})
     @DisplayName("Check-out on or before check-in is refused with 400 on checkOut")
     void refusesCheckOutNotAfterCheckIn(int nights) {
@@ -206,7 +206,7 @@ class GuestBookingApiTest extends ApiTest {
         assertThat(fixtures.bookingIdsOf(cabinId)).isEmpty();
     }
 
-    @ParameterizedTest(name = "\"{0}\"")
+    @ParameterizedTest(quoteTextArguments = false, name = "\"{0}\"")
     @ValueSource(strings = {
             "short-7",
             "a-key-of-65-characters-is-one-more-than-the-contract-allows-12345",

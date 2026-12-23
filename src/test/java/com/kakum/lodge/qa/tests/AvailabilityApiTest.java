@@ -148,7 +148,7 @@ class AvailabilityApiTest extends ApiTest {
                 .then().spec(badRequest(Map.of("checkIn", "must not be null", "checkOut", "must not be null")));
     }
 
-    @ParameterizedTest(name = "check-in day {0}, check-out day {1}, {2} guest(s): {3} {4}")
+    @ParameterizedTest(quoteTextArguments = false, name = "check-in day {0}, check-out day {1}, {2} guest(s): {3} {4}")
     @CsvSource({
             "0,   0,   1, checkOut, must be after checkIn",
             "0,   -1,  1, checkOut, must be after checkIn",
