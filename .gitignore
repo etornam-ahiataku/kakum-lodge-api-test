@@ -1,0 +1,8 @@
+target/
+.idea/
+*.iml
+.vscode/
+.allure/
+.DS_Store
+# API source checked out next to the suite in CI
+/api-under-test/
