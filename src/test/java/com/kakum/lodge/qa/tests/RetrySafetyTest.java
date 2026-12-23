@@ -19,7 +19,10 @@ import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
+import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
+import java.net.http.HttpResponse;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -75,14 +78,26 @@ class RetrySafetyTest extends ApiTest {
     @DisplayName("10 simultaneous requests with the same key create one booking")
     void simultaneousRetriesCreateOneBooking() throws Exception {
         long cabinId = fixtures.cabin();
-        String key = newKey();
 
-        List<Response> responses = Together.send(10, i -> fixtures.book(cabinId, key, guestBooking(D, D.plusDays(3))));
+        for (int round = 0; round < Together.ROUNDS; round++) {
+            LocalDate checkIn = D.plusDays(round);
+            String key = newKey();
 
-        assertThat(responses).extracting(Response::statusCode).containsOnly(201);
-        assertThat(responses).extracting(r -> r.<Integer>path("id")).containsOnly(responses.get(0).<Integer>path("id"));
-        assertThat(responses).extracting(r -> r.header("Idempotent-Replayed")).containsOnlyOnce("false");
-        assertThat(fixtures.bookingIdsOf(cabinId)).hasSize(1);
+            List<HttpResponse<String>> responses =
+                    Together.book(cabinId, () -> key, guestBooking(checkIn, checkIn.plusDays(1)));
+
+            assertThat(responses).as("status codes in round %d", round)
+                    .extracting(HttpResponse::statusCode).containsOnly(201);
+            assertThat(responses).as("booking ids in round %d", round)
+                    .extracting(RetrySafetyTest::idIn).containsOnly(idIn(responses.get(0)));
+            assertThat(responses).as("answers that are not a replay in round %d", round)
+                    .filteredOn(r -> r.headers().firstValue("Idempotent-Replayed").orElse("").equals("false")).hasSize(1);
+            assertThat(fixtures.bookingIdsOf(cabinId)).as("bookings after round %d", round).hasSize(round + 1);
+        }
+    }
+
+    private static long idIn(HttpResponse<String> response) {
+        return JsonPath.from(response.body()).getLong("id");
     }
 
     @Test

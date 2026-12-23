@@ -11,6 +11,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 
 import com.kakum.lodge.qa.support.ApiTest;
+import com.kakum.lodge.qa.support.Fixtures;
 import com.kakum.lodge.qa.support.Together;
 import io.qameta.allure.Description;
 import io.qameta.allure.Epic;
@@ -18,6 +19,7 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import io.restassured.response.Response;
+import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** In every test the existing stay is D+10 to D+15. */
+/** Unless a test says otherwise, the existing stay is D+10 to D+15. */
 @Epic("Guest app")
 @Feature("Conflict detection")
 @DisplayName("Conflict detection: a cabin is never booked twice for the same night")
@@ -143,11 +145,15 @@ class OverlapConflictTest extends ApiTest {
     void simultaneousRequestsForSameDatesBookOnce() throws Exception {
         long cabinId = fixtures.cabin();
 
-        List<Response> responses = Together.send(10,
-                i -> fixtures.book(cabinId, newKey(), guestBooking(TAKEN_FROM, TAKEN_TO)));
+        for (int round = 0; round < Together.ROUNDS; round++) {
+            LocalDate checkIn = D.plusDays(round);
 
-        assertThat(responses).extracting(Response::statusCode)
-                .containsExactlyInAnyOrder(201, 409, 409, 409, 409, 409, 409, 409, 409, 409);
-        assertThat(fixtures.bookingIdsOf(cabinId)).hasSize(1);
+            List<HttpResponse<String>> responses =
+                    Together.book(cabinId, Fixtures::newKey, guestBooking(checkIn, checkIn.plusDays(1)));
+
+            assertThat(responses).as("status codes in round %d", round).extracting(HttpResponse::statusCode)
+                    .containsExactlyInAnyOrder(201, 409, 409, 409, 409, 409, 409, 409, 409, 409);
+            assertThat(fixtures.bookingIdsOf(cabinId)).as("bookings after round %d", round).hasSize(round + 1);
+        }
     }
 }
