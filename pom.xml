@@ -28,6 +28,8 @@
         <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
         <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
         <allure-maven.version>3.2.1</allure-maven.version>
+        <!-- Same version as the Dockerfile -->
+        <allure.report.version>3.33.0</allure.report.version>
     </properties>
 
     <dependencyManagement>
@@ -130,6 +132,9 @@
                 <groupId>io.qameta.allure</groupId>
                 <artifactId>allure-maven</artifactId>
                 <version>${allure-maven.version}</version>
+                <configuration>
+                    <reportVersion>${allure.report.version}</reportVersion>
+                </configuration>
             </plugin>
         </plugins>
     </build>
