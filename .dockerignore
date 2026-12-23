@@ -1,0 +1,5 @@
+*
+!pom.xml
+!src
+!docker/allurerc.json
+!docker/run-tests.sh

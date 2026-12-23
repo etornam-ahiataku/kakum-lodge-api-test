@@ -1,0 +1,14 @@
+{
+  "name": "Kakum Lodge booking API",
+  "output": "./report",
+  "plugins": {
+    "awesome": {
+      "options": {
+        "reportName": "Kakum Lodge booking API",
+        "singleFile": true,
+        "reportLanguage": "en",
+        "groupBy": ["epic", "feature"]
+      }
+    }
+  }
+}
