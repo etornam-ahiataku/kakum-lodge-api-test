@@ -30,7 +30,7 @@ public final class Together {
     public static final int REQUESTS = 10;
 
     /** How often the race is repeated. One round alone can miss a broken lock. */
-    public static final int ROUNDS = 15;
+    public static final int ROUNDS = 30;
 
     private static final JsonMapper JSON = new JsonMapper();
 
