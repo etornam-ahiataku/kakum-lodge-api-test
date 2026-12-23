@@ -105,7 +105,7 @@ at 900.00 a night, and the request is otherwise valid.
 | Scenario | Expected |
 |---|---|
 | **Same key, same body** | Same 201 replayed, one booking |
-| 10 simultaneous requests, same key | All 201 with one id, one booking |
+| 10 simultaneous requests, same key (repeated 30 times) | All 201 with one id, one booking each time |
 | Same key, different body; same key, different cabin | 409, nothing created |
 | New key, same dates | 409, nothing created |
 | Refused request retried after the dates become free | 201 (a failure is not remembered) |
@@ -123,7 +123,7 @@ The existing stay is D+10 to D+15.
 | Overlap with a front desk booking | 409 |
 | Same dates, different cabin | 201 |
 | Dates freed by a cancellation | 201 |
-| 10 simultaneous requests, different keys, same dates | One 201, nine 409, one booking |
+| 10 simultaneous requests, different keys, same dates (repeated 30 times) | One 201, nine 409, one booking each time |
 
 ### Availability: `AvailabilityApiTest`
 
