@@ -1,0 +1,28 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Cabin",
+  "description": "Every contracted field is required. Extra fields are allowed so additions do not break the suite.",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "sleeps",
+    "nightlyRate"
+  ],
+  "properties": {
+    "id": {
+      "type": "integer"
+    },
+    "name": {
+      "type": "string"
+    },
+    "sleeps": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "nightlyRate": {
+      "type": "number",
+      "minimum": 0
+    }
+  }
+}

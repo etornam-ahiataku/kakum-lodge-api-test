@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Booking history",
+  "type": "array",
+  "items": {
+    "title": "Booking event",
+    "type": "object",
+    "required": [
+      "sequence",
+      "type",
+      "source",
+      "occurredAt",
+      "bookingId",
+      "cabinId",
+      "checkIn",
+      "checkOut",
+      "guests",
+      "guestName",
+      "phone",
+      "totalPrice"
+    ],
+    "properties": {
+      "sequence": {
+        "type": "integer"
+      },
+      "type": {
+        "enum": [
+          "CREATED",
+          "UPDATED",
+          "CANCELLED"
+        ]
+      },
+      "source": {
+        "enum": [
+          "FRONT_DESK",
+          "GUEST_APP"
+        ]
+      },
+      "occurredAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+      },
+      "bookingId": {
+        "type": "integer"
+      },
+      "cabinId": {
+        "type": "integer"
+      },
+      "checkIn": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "checkOut": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+      },
+      "guests": {
+        "type": "integer"
+      },
+      "guestName": {
+        "type": "string"
+      },
+      "phone": {
+        "type": "string"
+      },
+      "totalPrice": {
+        "type": [
+          "number",
+          "null"
+        ]
+      }
+    }
+  }
+}
