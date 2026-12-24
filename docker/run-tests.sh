@@ -20,6 +20,8 @@ report=$?
 
 cp -r "$results" /output/allure-results
 cp -r target/surefire-reports /output/surefire-reports
+# Allure writes its files readable by root only. Let the pipeline upload them as a normal user.
+chmod -R a+rX /output
 
 [ "$suite" -ne 0 ] && exit "$suite"
 exit "$report"
