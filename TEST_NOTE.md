@@ -2,7 +2,7 @@
 
 ## Result
 
-**130 tests, all passing** against API commit `4722616`, plus a Postman run of 38 requests and 93
+**131 tests (77 test cases), all passing** against API commit `4722616`, plus a Postman run of 38 requests and 93
 checks with no failures. The retry-safety guarantee and the conflict check both hold today.
 
 The full Allure report is published by every pipeline run as the `allure-report` artifact. Screenshots:
@@ -21,12 +21,12 @@ the API, each with one thing changed. The API repository itself was not touched.
 | Overlap check removed | Fail | 11 tests failed, including `overlappingBookingIsRejectedWith409` |
 | Error field `fields` renamed to `errors` | Fail | 83 tests failed |
 | Lock around booking removed | Fail | Both concurrency tests failed |
-| A new field added to the booking response | **Pass** | All 130 passed |
+| A new field added to the booking response | **Pass** | All 131 passed |
 
 The lock check changed the suite. My first concurrency tests **passed** without the lock, because
 REST Assured does too much work per request for ten requests to really collide. They now use Java's own HTTP
 client and repeat the race 30 times. After that, both tests caught the missing lock in 8 out of 8 runs in
-Docker. A race can only ever be caught with high probability, not certainty.
+Docker, and again after the final changes. A race can only ever be caught with high probability, not certainty.
 
 ## Why it is built this way
 
@@ -35,8 +35,12 @@ Docker. A race can only ever be caught with high probability, not certainty.
 * **Own schemas instead of the OpenAPI ones.** The API's OpenAPI response schemas mark no field as required, so
   an empty `{}` would pass them. Ours require every contracted field and allow extra ones, so seasonal
   pricing can add fields without breaking unrelated tests.
-* **Exact messages only where they help.** Validation messages are checked per field, because clients show
-  them. For 404 and 409 the tests check the key phrase.
+* **Error messages are checked.** Clients show them to people. For a 400 the tests check the message and the reason
+  given for each field. For a 409 they check the key phrase.
+* **IDs link plan, code and report.** Every test's name starts with its `TC-` ID from the test plan, so a failure in
+  the report leads straight to the scenario.
+* **Tags and CSV files.** Tags run one feature or type at a time. Larger data tables are CSV files, so a case can be
+  added without touching Java.
 * **One cabin per test.** No test can disturb another, so test classes run side by side and in any order.
 * **State is checked, not only the answer.** A refused booking must also leave nothing behind.
 * **No automatic retries of failed tests.** A test that passes the second time would hide exactly the kind of
@@ -59,7 +63,8 @@ developers to decide on.
 
 * **Several API servers at once.** The lock works within one server only, as the API's own notes say.
 * **Restarts.** Data is in memory, so bookings and idempotency keys are lost.
-* **Check-in today around midnight.** It depends on the server's time zone.
+* **Time zones.** The tests use UTC, like the API in Docker. An API on a server in another time zone could disagree
+  about "today" around midnight.
 * **Empty history for bookings made before history existed.** Only the seeded bookings show it, and tests do
   not rely on seeded data.
 * **Load, security and Swagger UI.** Out of scope.
