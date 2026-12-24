@@ -1,9 +1,12 @@
 package com.kakum.lodge.qa.tests;
 
 import static com.kakum.lodge.qa.support.Contract.badRequest;
+import static com.kakum.lodge.qa.support.Contract.invalidFields;
+import static com.kakum.lodge.qa.support.Contract.invalidParameter;
 import static com.kakum.lodge.qa.support.Contract.json;
 import static com.kakum.lodge.qa.support.Contract.notFound;
-import static com.kakum.lodge.qa.support.Contract.unreadableValue;
+import static com.kakum.lodge.qa.support.Contract.unreadableBody;
+import static com.kakum.lodge.qa.support.Contract.unreadableField;
 import static com.kakum.lodge.qa.support.Payloads.frontDeskBooking;
 import static com.kakum.lodge.qa.support.Payloads.with;
 import static io.restassured.http.ContentType.JSON;
@@ -22,21 +25,24 @@ import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @Epic("Front desk")
 @Feature("Bookings")
+@Tag("front-desk")
 @DisplayName("Front desk bookings")
 class FrontDeskBookingApiTest extends ApiTest {
 
     // ---- happy path ----
 
     @Test
-    @DisplayName("Creating a booking returns 201, the booking, and a Location that leads to it")
+    @Tag("positive")
+    @DisplayName("TC-FDB-001 Creating a booking returns 201, the booking, and a Location that leads to it")
     void createsABooking() {
         long cabinId = fixtures.cabin();
         Map<String, Object> request = frontDeskBooking(cabinId, D, D.plusDays(2));
@@ -55,7 +61,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("The list of bookings includes bookings of every cabin")
+    @Tag("positive")
+    @DisplayName("TC-FDB-002 The list of bookings includes bookings of every cabin")
     void listsAllBookings() {
         long first = fixtures.frontDeskBooking(fixtures.cabin(), D, D.plusDays(2));
         long second = fixtures.frontDeskBooking(fixtures.cabin(), D, D.plusDays(2));
@@ -67,7 +74,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("Filtering by cabin returns only that cabin's bookings")
+    @Tag("positive")
+    @DisplayName("TC-FDB-003 Filtering by cabin returns only that cabin's bookings")
     void listsTheBookingsOfOneCabin() {
         long cabinId = fixtures.cabin();
         long wanted = fixtures.frontDeskBooking(cabinId, D, D.plusDays(2));
@@ -81,7 +89,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("Filtering by a cabin that does not exist returns an empty list")
+    @Tag("edge")
+    @DisplayName("TC-FDB-004 Filtering by a cabin that does not exist returns an empty list")
     void filteringByAnUnknownCabinIsEmpty() {
         given().queryParam("cabinId", UNKNOWN_ID)
                 .when().get("/api/bookings")
@@ -90,7 +99,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("Updating a booking returns the new values and keeps them")
+    @Tag("positive")
+    @DisplayName("TC-FDB-005 Updating a booking returns the new values and keeps them")
     void updatesABooking() {
         long cabinId = fixtures.cabin();
         long id = fixtures.frontDeskBooking(cabinId, D, D.plusDays(2));
@@ -107,7 +117,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("Cancelling a booking returns 204 with no body, and the booking is gone")
+    @Tag("positive")
+    @DisplayName("TC-FDB-006 Cancelling a booking returns 204 with no body, and the booking is gone")
     void cancelsABooking() {
         long id = fixtures.frontDeskBooking(fixtures.cabin(), D, D.plusDays(2));
 
@@ -122,7 +133,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("The front desk may overlap bookings (existing contract, allowed by design)")
+    @Tag("edge")
+    @DisplayName("TC-FDB-007 The front desk may overlap bookings (existing contract, allowed by design)")
     void frontDeskMayOverlapBookings() {
         long cabinId = fixtures.cabin();
         long first = fixtures.frontDeskBooking(cabinId, D, D.plusDays(3));
@@ -138,72 +150,73 @@ class FrontDeskBookingApiTest extends ApiTest {
     // ---- invalid input ----
 
     @ParameterizedTest(quoteTextArguments = false, name = "{0} = {1} is refused: {2}")
-    @CsvSource(nullValues = "null", value = {
-            "cabinId,   null, must not be null",
-            "checkIn,   null, must not be null",
-            "checkOut,  null, must not be null",
-            "guests,    0,    must be greater than or equal to 1",
-            "guestName, ' ',  must not be blank",
-            "phone,     '',   must not be blank"})
-    @DisplayName("An invalid booking is refused with 400 naming the field, and nothing is created")
+    @CsvFileSource(resources = "/testdata/front-desk-booking-invalid-fields.csv",
+            numLinesToSkip = 1, nullValues = "null")
+    @Tag("negative")
+    @DisplayName("TC-FDB-008 An invalid booking is refused with 400 naming the field, and nothing is created")
     void refusesAnInvalidField(String field, String value, String reason) {
         long cabinId = fixtures.cabin();
-        Object sent = field.equals("guests") ? Integer.valueOf(value) : value;
+        Object sent = "guests".equals(field) ? Integer.valueOf(value) : value;
 
         given().contentType(JSON).body(with(frontDeskBooking(cabinId, D, D.plusDays(2)), field, sent))
                 .when().post("/api/bookings")
-                .then().spec(badRequest(Map.of(field, reason)));
+                .then().spec(invalidFields(Map.of(field, reason)));
 
         assertThat(fixtures.bookingIdsOf(cabinId)).isEmpty();
     }
 
     @ParameterizedTest(quoteTextArguments = false, name = "check-out {0} day(s) after check-in")
     @ValueSource(ints = {0, -1})
-    @DisplayName("Check-out on or before check-in is refused, and nothing is created")
+    @Tag("negative")
+    @DisplayName("TC-FDB-009 Check-out on or before check-in is refused, and nothing is created")
     void refusesCheckOutNotAfterCheckIn(int nights) {
         long cabinId = fixtures.cabin();
 
         given().contentType(JSON).body(frontDeskBooking(cabinId, D, D.plusDays(nights)))
                 .when().post("/api/bookings")
-                .then().spec(badRequest(Map.of()))
-                .body("message", equalTo("Check-out must be after check-in"));
+                .then().spec(badRequest("Check-out must be after check-in", Map.of()));
 
         assertThat(fixtures.bookingIdsOf(cabinId)).isEmpty();
     }
 
     @Test
-    @DisplayName("A date that is not a date is refused with 400 naming the field")
+    @Tag("negative")
+    @DisplayName("TC-FDB-010 A date that is not a date is refused with 400 naming the field")
     void refusesAnUnreadableDate() {
-        given().contentType(JSON).body(with(frontDeskBooking(fixtures.cabin(), D, D.plusDays(2)), "checkIn", "tomorrow"))
+        given().contentType(JSON)
+                .body(with(frontDeskBooking(fixtures.cabin(), D, D.plusDays(2)), "checkIn", "tomorrow"))
                 .when().post("/api/bookings")
-                .then().spec(unreadableValue("checkIn"));
+                .then().spec(unreadableField("checkIn"));
     }
 
     @Test
-    @DisplayName("Unreadable JSON is refused with 400")
+    @Tag("negative")
+    @DisplayName("TC-FDB-011 Unreadable JSON is refused with 400")
     void refusesUnreadableJson() {
         given().contentType(JSON).body("{ not json")
                 .when().post("/api/bookings")
-                .then().spec(badRequest(Map.of()));
+                .then().spec(unreadableBody());
     }
 
     @Test
-    @DisplayName("A cabin filter that is not a number is 400")
+    @Tag("negative")
+    @DisplayName("TC-FDB-012 A cabin filter that is not a number is 400")
     void nonNumericCabinFilterIs400() {
         given().queryParam("cabinId", "abc")
                 .when().get("/api/bookings")
-                .then().spec(unreadableValue("cabinId"));
+                .then().spec(invalidParameter("cabinId"));
     }
 
     @Test
-    @DisplayName("An invalid update is refused and leaves the booking unchanged")
+    @Tag("negative")
+    @DisplayName("TC-FDB-013 An invalid update is refused and leaves the booking unchanged")
     void anInvalidUpdateChangesNothing() {
         long cabinId = fixtures.cabin();
         long id = fixtures.frontDeskBooking(cabinId, D, D.plusDays(2));
 
         given().contentType(JSON).body(with(frontDeskBooking(cabinId, D, D.plusDays(9)), "guests", 0))
                 .when().put("/api/bookings/{id}", id)
-                .then().spec(badRequest(Map.of("guests", "must be greater than or equal to 1")));
+                .then().spec(invalidFields(Map.of("guests", "must be greater than or equal to 1")));
 
         assertIsTheBooking(given()
                 .when().get("/api/bookings/{id}", id)
@@ -213,7 +226,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     // ---- unknown cabin or booking, non-numeric ids ----
 
     @Test
-    @DisplayName("Booking an unknown cabin is 404")
+    @Tag("negative")
+    @DisplayName("TC-FDB-014 Booking an unknown cabin is 404")
     void creatingForAnUnknownCabinIs404() {
         given().contentType(JSON).body(frontDeskBooking(UNKNOWN_ID, D, D.plusDays(2)))
                 .when().post("/api/bookings")
@@ -221,7 +235,8 @@ class FrontDeskBookingApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("Moving a booking to an unknown cabin is 404")
+    @Tag("negative")
+    @DisplayName("TC-FDB-015 Moving a booking to an unknown cabin is 404")
     void updatingToAnUnknownCabinIs404() {
         long id = fixtures.frontDeskBooking(fixtures.cabin(), D, D.plusDays(2));
 
@@ -232,7 +247,8 @@ class FrontDeskBookingApiTest extends ApiTest {
 
     @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
-    @DisplayName("An unknown booking is 404")
+    @Tag("negative")
+    @DisplayName("TC-FDB-016 An unknown booking is 404")
     void unknownBookingIs404(Method method) {
         long cabinId = fixtures.cabin();
 
@@ -243,13 +259,14 @@ class FrontDeskBookingApiTest extends ApiTest {
 
     @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
-    @DisplayName("A booking id that is not a number is 400")
+    @Tag("negative")
+    @DisplayName("TC-FDB-017 A booking id that is not a number is 400")
     void nonNumericIdIs400(Method method) {
         long cabinId = fixtures.cabin();
 
         given().contentType(JSON).body(frontDeskBooking(cabinId, D, D.plusDays(2)))
                 .when().request(method, "/api/bookings/{id}", "abc")
-                .then().spec(unreadableValue("id"));
+                .then().spec(invalidParameter("id"));
     }
 
     private static void assertIsTheBooking(ValidatableResponse response, long id, Map<String, Object> expected) {

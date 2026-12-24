@@ -1,10 +1,11 @@
 package com.kakum.lodge.qa.tests;
 
-import static com.kakum.lodge.qa.support.Contract.badRequest;
+import static com.kakum.lodge.qa.support.Contract.invalidFields;
+import static com.kakum.lodge.qa.support.Contract.invalidParameter;
 import static com.kakum.lodge.qa.support.Contract.json;
 import static com.kakum.lodge.qa.support.Contract.money;
 import static com.kakum.lodge.qa.support.Contract.notFound;
-import static com.kakum.lodge.qa.support.Contract.unreadableValue;
+import static com.kakum.lodge.qa.support.Contract.unreadableBody;
 import static com.kakum.lodge.qa.support.Payloads.cabin;
 import static com.kakum.lodge.qa.support.Payloads.with;
 import static io.restassured.http.ContentType.JSON;
@@ -20,13 +21,15 @@ import io.restassured.response.Response;
 import java.math.BigDecimal;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.CsvFileSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 @Epic("Front desk")
 @Feature("Cabins")
+@Tag("cabins")
 @DisplayName("Cabins")
 class CabinApiTest extends ApiTest {
 
@@ -35,7 +38,8 @@ class CabinApiTest extends ApiTest {
     // ---- happy path ----
 
     @Test
-    @DisplayName("Creating a cabin returns 201, the cabin, and a Location that leads to it")
+    @Tag("positive")
+    @DisplayName("TC-CAB-001 Creating a cabin returns 201, the cabin, and a Location that leads to it")
     void createsACabin() {
         Response created = given().contentType(JSON).body(VALID)
                 .when().post("/api/cabins");
@@ -59,7 +63,8 @@ class CabinApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("The smallest valid cabin (sleeps 1, rate 0) is accepted")
+    @Tag("edge")
+    @DisplayName("TC-CAB-002 The smallest valid cabin (sleeps 1, rate 0) is accepted")
     void createsTheSmallestValidCabin() {
         Response created = given().contentType(JSON).body(cabin("Tent pitch", 1, "0"))
                 .when().post("/api/cabins");
@@ -72,7 +77,8 @@ class CabinApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("The list of cabins includes a new cabin")
+    @Tag("positive")
+    @DisplayName("TC-CAB-003 The list of cabins includes a new cabin")
     void listsCabins() {
         long id = fixtures.cabin("Listed cabin", 2, "650.00");
 
@@ -86,7 +92,8 @@ class CabinApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("Updating a cabin returns the new values and keeps them")
+    @Tag("positive")
+    @DisplayName("TC-CAB-004 Updating a cabin returns the new values and keeps them")
     void updatesACabin() {
         long id = fixtures.cabin();
 
@@ -107,7 +114,8 @@ class CabinApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("Deleting a cabin returns 204 with no body, and the cabin is gone")
+    @Tag("positive")
+    @DisplayName("TC-CAB-005 Deleting a cabin returns 204 with no body, and the cabin is gone")
     void deletesACabin() {
         long id = fixtures.cabin();
 
@@ -124,49 +132,48 @@ class CabinApiTest extends ApiTest {
     // ---- invalid input ----
 
     @ParameterizedTest(quoteTextArguments = false, name = "{0} = {1} is refused: {2}")
-    @CsvSource(nullValues = "null", value = {
-            "name,        '',   must not be blank",
-            "name,        ' ',  must not be blank",
-            "name,        null, must not be blank",
-            "sleeps,      0,    must be greater than or equal to 1",
-            "nightlyRate, -0.01, must be greater than or equal to 0.00",
-            "nightlyRate, null, must not be null"})
-    @DisplayName("An invalid cabin is refused with 400 naming the field")
+    @CsvFileSource(resources = "/testdata/cabin-invalid-fields.csv",
+            numLinesToSkip = 1, nullValues = "null")
+    @Tag("negative")
+    @DisplayName("TC-CAB-006 An invalid cabin is refused with 400 naming the field")
     void refusesAnInvalidField(String field, String value, String reason) {
-        Object sent = value == null || field.equals("name") ? value : new BigDecimal(value);
+        Object sent = value == null || "name".equals(field) ? value : new BigDecimal(value);
 
         given().contentType(JSON).body(with(VALID, field, sent))
                 .when().post("/api/cabins")
-                .then().spec(badRequest(Map.of(field, reason)));
+                .then().spec(invalidFields(Map.of(field, reason)));
     }
 
     @Test
-    @DisplayName("Every invalid field is reported at once")
+    @Tag("negative")
+    @DisplayName("TC-CAB-007 Every invalid field is reported at once")
     void reportsAllInvalidFields() {
         given().contentType(JSON).body(cabin(" ", 0, "-1"))
                 .when().post("/api/cabins")
-                .then().spec(badRequest(Map.of(
+                .then().spec(invalidFields(Map.of(
                         "name", "must not be blank",
                         "sleeps", "must be greater than or equal to 1",
                         "nightlyRate", "must be greater than or equal to 0.00")));
     }
 
     @Test
-    @DisplayName("Unreadable JSON is refused with 400")
+    @Tag("negative")
+    @DisplayName("TC-CAB-008 Unreadable JSON is refused with 400")
     void refusesUnreadableJson() {
         given().contentType(JSON).body("{ not json")
                 .when().post("/api/cabins")
-                .then().spec(badRequest(Map.of()));
+                .then().spec(unreadableBody());
     }
 
     @Test
-    @DisplayName("An invalid update is refused and leaves the cabin unchanged")
+    @Tag("negative")
+    @DisplayName("TC-CAB-009 An invalid update is refused and leaves the cabin unchanged")
     void anInvalidUpdateChangesNothing() {
         long id = fixtures.cabin("Before", 4, "900.00");
 
         given().contentType(JSON).body(cabin("After", 0, "900.00"))
                 .when().put("/api/cabins/{id}", id)
-                .then().spec(badRequest(Map.of("sleeps", "must be greater than or equal to 1")));
+                .then().spec(invalidFields(Map.of("sleeps", "must be greater than or equal to 1")));
 
         given()
                 .when().get("/api/cabins/{id}", id)
@@ -179,7 +186,8 @@ class CabinApiTest extends ApiTest {
 
     @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
-    @DisplayName("An unknown cabin is 404")
+    @Tag("negative")
+    @DisplayName("TC-CAB-010 An unknown cabin is 404")
     void unknownCabinIs404(Method method) {
         given().contentType(JSON).body(VALID)
                 .when().request(method, "/api/cabins/{id}", UNKNOWN_ID)
@@ -188,10 +196,11 @@ class CabinApiTest extends ApiTest {
 
     @ParameterizedTest(quoteTextArguments = false, name = "{0}")
     @EnumSource(value = Method.class, names = {"GET", "PUT", "DELETE"})
-    @DisplayName("A cabin id that is not a number is 400")
+    @Tag("negative")
+    @DisplayName("TC-CAB-011 A cabin id that is not a number is 400")
     void nonNumericIdIs400(Method method) {
         given().contentType(JSON).body(VALID)
                 .when().request(method, "/api/cabins/{id}", "abc")
-                .then().spec(unreadableValue("id"));
+                .then().spec(invalidParameter("id"));
     }
 }

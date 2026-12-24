@@ -26,19 +26,21 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Epic("Guest app")
 @Feature("Retry safety")
+@Tag("retry-safety")
 @DisplayName("Retry safety: a repeated request never makes a second booking")
 class RetrySafetyTest extends ApiTest {
 
-    private static final String BOOKINGS = "/api/cabins/{cabinId}/bookings";
     private static final String KEY_REUSED = "Idempotency-Key was already used for a different booking request";
 
     @Test
     @Severity(SeverityLevel.BLOCKER)
-    @DisplayName("PROOF: retrying with the same key returns the same booking and creates no duplicate")
+    @Tag("positive")
+    @DisplayName("TC-RTY-001 PROOF: retrying with the same key returns the same booking and creates no duplicate")
     @Description("The guest's app hears nothing back and sends the identical request again. "
             + "The guest must end up with one booking, not two.")
     void retryWithSameKeyCreatesNoDuplicate() {
@@ -47,13 +49,13 @@ class RetrySafetyTest extends ApiTest {
         String key = newKey();
         Map<String, Object> request = guestBooking(D, D.plusDays(3));
         Response first = given().contentType(JSON).header(IDEMPOTENCY_KEY, key).body(request)
-                .when().post(BOOKINGS, cabinId);
+                .when().post(GUEST_BOOKINGS, cabinId);
         first.then().spec(json(201, "guest-booking")).header("Idempotent-Replayed", equalTo("false"));
         int bookingId = first.path("id");
 
         // when the app sends the very same request again
         Response retry = given().contentType(JSON).header(IDEMPOTENCY_KEY, key).body(request)
-                .when().post(BOOKINGS, cabinId);
+                .when().post(GUEST_BOOKINGS, cabinId);
 
         // then it gets the original answer, marked as a replay
         retry.then().spec(json(201, "guest-booking"))
@@ -64,7 +66,7 @@ class RetrySafetyTest extends ApiTest {
 
         // and the cabin holds exactly one booking, created exactly once
         given()
-                .when().get(BOOKINGS, cabinId)
+                .when().get(GUEST_BOOKINGS, cabinId)
                 .then().spec(json(200, "booking-list"))
                 .body("id", contains(bookingId));
         given()
@@ -75,7 +77,8 @@ class RetrySafetyTest extends ApiTest {
 
     @Test
     @Severity(SeverityLevel.BLOCKER)
-    @DisplayName("10 simultaneous requests with the same key create one booking")
+    @Tag("edge")
+    @DisplayName("TC-RTY-002 10 simultaneous requests with the same key create one booking")
     void simultaneousRetriesCreateOneBooking() throws Exception {
         long cabinId = fixtures.cabin();
 
@@ -91,9 +94,13 @@ class RetrySafetyTest extends ApiTest {
             assertThat(responses).as("booking ids in round %d", round)
                     .extracting(RetrySafetyTest::idIn).containsOnly(idIn(responses.get(0)));
             assertThat(responses).as("answers that are not a replay in round %d", round)
-                    .filteredOn(r -> r.headers().firstValue("Idempotent-Replayed").orElse("").equals("false")).hasSize(1);
+                    .extracting(RetrySafetyTest::replayedHeaderOf).containsOnlyOnce("false");
             assertThat(fixtures.bookingIdsOf(cabinId)).as("bookings after round %d", round).hasSize(round + 1);
         }
+    }
+
+    private static String replayedHeaderOf(HttpResponse<String> response) {
+        return response.headers().firstValue("Idempotent-Replayed").orElse("");
     }
 
     private static long idIn(HttpResponse<String> response) {
@@ -102,15 +109,18 @@ class RetrySafetyTest extends ApiTest {
 
     @Test
     @Severity(SeverityLevel.CRITICAL)
-    @DisplayName("A key reused with a different body is refused with 409, and nothing is created")
+    @Tag("negative")
+    @DisplayName("TC-RTY-003 A key reused with a different body is refused with 409, and nothing is created")
     void sameKeyWithADifferentBodyIsRefused() {
         long cabinId = fixtures.cabin();
         String key = newKey();
-        int first = fixtures.book(cabinId, key, guestBooking(D, D.plusDays(3))).then().statusCode(201).extract().path("id");
+        int first = fixtures.book(cabinId, key, guestBooking(D, D.plusDays(3)))
+                .then().statusCode(201)
+                .extract().path("id");
 
         given().contentType(JSON).header(IDEMPOTENCY_KEY, key)
                 .body(with(guestBooking(D.plusDays(10), D.plusDays(12)), "guests", 1))
-                .when().post(BOOKINGS, cabinId)
+                .when().post(GUEST_BOOKINGS, cabinId)
                 .then().spec(conflict(KEY_REUSED));
 
         assertThat(fixtures.bookingIdsOf(cabinId)).containsExactly((long) first);
@@ -118,14 +128,15 @@ class RetrySafetyTest extends ApiTest {
 
     @Test
     @Severity(SeverityLevel.CRITICAL)
-    @DisplayName("A key reused for a different cabin is refused with 409, and nothing is created")
+    @Tag("negative")
+    @DisplayName("TC-RTY-004 A key reused for a different cabin is refused with 409, and nothing is created")
     void sameKeyForADifferentCabinIsRefused() {
         long otherCabin = fixtures.cabin();
         String key = newKey();
         fixtures.book(fixtures.cabin(), key, guestBooking(D, D.plusDays(3))).then().statusCode(201);
 
         given().contentType(JSON).header(IDEMPOTENCY_KEY, key).body(guestBooking(D, D.plusDays(3)))
-                .when().post(BOOKINGS, otherCabin)
+                .when().post(GUEST_BOOKINGS, otherCabin)
                 .then().spec(conflict(KEY_REUSED));
 
         assertThat(fixtures.bookingIdsOf(otherCabin)).isEmpty();
@@ -133,20 +144,22 @@ class RetrySafetyTest extends ApiTest {
 
     @Test
     @Severity(SeverityLevel.CRITICAL)
-    @DisplayName("Repeating a booking with a new key is still refused, so it is not a duplicate")
+    @Tag("negative")
+    @DisplayName("TC-RTY-005 Repeating a booking with a new key is still refused, so it is not a duplicate")
     void aNewKeyForTheSameStayIsRefused() {
         long cabinId = fixtures.cabin();
         long first = fixtures.guestBooking(cabinId, D, D.plusDays(3));
 
         given().contentType(JSON).header(IDEMPOTENCY_KEY, newKey()).body(guestBooking(D, D.plusDays(3)))
-                .when().post(BOOKINGS, cabinId)
+                .when().post(GUEST_BOOKINGS, cabinId)
                 .then().spec(conflict("Cabin " + cabinId + " is already booked"));
 
         assertThat(fixtures.bookingIdsOf(cabinId)).containsExactly(first);
     }
 
     @Test
-    @DisplayName("A refused request is checked again when retried, so it succeeds once the dates are free")
+    @Tag("edge")
+    @DisplayName("TC-RTY-006 A refused request is checked again when retried, so it succeeds once the dates are free")
     void aRefusedRequestIsNotRemembered() {
         long cabinId = fixtures.cabin();
         long blocker = fixtures.guestBooking(cabinId, D, D.plusDays(3));
@@ -155,21 +168,24 @@ class RetrySafetyTest extends ApiTest {
         fixtures.cancelBooking(blocker);
 
         given().contentType(JSON).header(IDEMPOTENCY_KEY, key).body(guestBooking(D, D.plusDays(3)))
-                .when().post(BOOKINGS, cabinId)
+                .when().post(GUEST_BOOKINGS, cabinId)
                 .then().spec(json(201, "guest-booking"))
                 .header("Idempotent-Replayed", equalTo("false"));
     }
 
     @Test
-    @DisplayName("Retrying after the booking was cancelled replays the answer but does not bring it back")
+    @Tag("edge")
+    @DisplayName("TC-RTY-007 Retrying after the booking was cancelled replays the answer but does not bring it back")
     void aRetryDoesNotReviveACancelledBooking() {
         long cabinId = fixtures.cabin();
         String key = newKey();
-        int id = fixtures.book(cabinId, key, guestBooking(D, D.plusDays(3))).then().statusCode(201).extract().path("id");
+        int id = fixtures.book(cabinId, key, guestBooking(D, D.plusDays(3)))
+                .then().statusCode(201)
+                .extract().path("id");
         fixtures.cancelBooking(id);
 
         given().contentType(JSON).header(IDEMPOTENCY_KEY, key).body(guestBooking(D, D.plusDays(3)))
-                .when().post(BOOKINGS, cabinId)
+                .when().post(GUEST_BOOKINGS, cabinId)
                 .then().spec(json(201, "guest-booking"))
                 .header("Idempotent-Replayed", equalTo("true"))
                 .body("id", equalTo(id));

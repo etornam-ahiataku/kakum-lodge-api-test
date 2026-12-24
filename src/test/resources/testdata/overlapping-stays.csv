@@ -1,0 +1,7 @@
+kind,check-in day,check-out day
+the same dates,10,15
+overlapping the start,8,12
+inside the existing stay,11,13
+around the existing stay,8,17
+only the first night,9,11
+only the last night,14,16

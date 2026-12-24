@@ -6,7 +6,7 @@ results=target/allure-results
 mkdir -p "$results" /output
 rm -rf /output/allure-report /output/allure-results /output/surefire-reports
 
-mvn -B -o -ntp test -Dapi.baseUrl="$API_BASE_URL"
+mvn -B -o -ntp test
 suite=$?
 
 cat > "$results/environment.properties" <<EOF
@@ -18,8 +18,8 @@ EOF
 allure generate --config docker/allurerc.json --output /output/allure-report "$results"
 report=$?
 
-cp -r "$results" /output/allure-results
-cp -r target/surefire-reports /output/surefire-reports
+cp -R "$results" /output/allure-results
+cp -R target/surefire-reports /output/surefire-reports
 # Allure writes its files readable by root only. Let the pipeline upload them as a normal user.
 chmod -R a+rX /output
 

@@ -1,0 +1,7 @@
+field,value,reason
+name,"",must not be blank
+name," ",must not be blank
+name,null,must not be blank
+sleeps,0,must be greater than or equal to 1
+nightlyRate,-0.01,must be greater than or equal to 0.00
+nightlyRate,null,must not be null
