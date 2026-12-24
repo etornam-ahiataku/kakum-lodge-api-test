@@ -1,0 +1,10 @@
+field,value,reason
+checkIn,null,must not be null
+checkOut,null,must not be null
+guests,null,must not be null
+guests,0,must be greater than or equal to 1
+guestName," ",must not be blank
+guestName,null,must not be blank
+phone,null,must not be blank
+phone,12345678,"must be 9 to 15 digits, optionally starting with +"
+phone,024-667-7889,"must be 9 to 15 digits, optionally starting with +"

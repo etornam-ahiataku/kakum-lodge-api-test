@@ -1,9 +1,9 @@
 package com.kakum.lodge.qa.tests;
 
+import static com.kakum.lodge.qa.support.Contract.invalidParameter;
 import static com.kakum.lodge.qa.support.Contract.json;
 import static com.kakum.lodge.qa.support.Contract.money;
 import static com.kakum.lodge.qa.support.Contract.notFound;
-import static com.kakum.lodge.qa.support.Contract.unreadableValue;
 import static com.kakum.lodge.qa.support.Fixtures.newKey;
 import static com.kakum.lodge.qa.support.Payloads.frontDeskBooking;
 import static com.kakum.lodge.qa.support.Payloads.guestBooking;
@@ -21,17 +21,20 @@ import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @Epic("Front desk")
 @Feature("Booking history")
+@Tag("history")
 @DisplayName("Booking history")
 class BookingHistoryApiTest extends ApiTest {
 
     private static final String HISTORY = "/api/bookings/{id}/history";
 
     @Test
-    @DisplayName("Create, update and cancel are all kept, in order, after the booking is gone")
+    @Tag("positive")
+    @DisplayName("TC-HIS-001 Create, update and cancel are all kept, in order, after the booking is gone")
     void keepsEveryChangeAfterCancellation() {
         long cabinId = fixtures.cabin();
         long id = fixtures.frontDeskBooking(cabinId, D, D.plusDays(2));
@@ -58,7 +61,8 @@ class BookingHistoryApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("A guest booking is recorded once, with its source, price and time")
+    @Tag("positive")
+    @DisplayName("TC-HIS-002 A guest booking is recorded once, with its source, price and time")
     void recordsAGuestBookingWithItsPrice() {
         long cabinId = fixtures.cabin("Priced", 4, "900.00");
         Response booked = fixtures.book(cabinId, newKey(), guestBooking(D, D.plusDays(3)));
@@ -82,7 +86,8 @@ class BookingHistoryApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("The history of a booking that never existed is 404")
+    @Tag("negative")
+    @DisplayName("TC-HIS-003 The history of a booking that never existed is 404")
     void unknownBookingIs404() {
         given()
                 .when().get(HISTORY, UNKNOWN_ID)
@@ -90,10 +95,11 @@ class BookingHistoryApiTest extends ApiTest {
     }
 
     @Test
-    @DisplayName("A booking id that is not a number is 400")
+    @Tag("negative")
+    @DisplayName("TC-HIS-004 A booking id that is not a number is 400")
     void nonNumericIdIs400() {
         given()
                 .when().get(HISTORY, "abc")
-                .then().spec(unreadableValue("id"));
+                .then().spec(invalidParameter("id"));
     }
 }

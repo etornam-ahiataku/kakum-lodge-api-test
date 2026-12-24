@@ -11,12 +11,18 @@ import io.restassured.common.config.NumberReturnType;
 import io.restassured.specification.RequestSpecification;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Objects;
 import org.junit.jupiter.api.AfterEach;
 
 /** Base of every test: how to reach the API, shared test data, and clean-up after each test. */
 public abstract class ApiTest {
 
-    public static final String BASE_URL = System.getProperty("api.baseUrl", "http://localhost:8080");
+    /** Where the API runs. Set the environment variable API_BASE_URL to test another address. */
+    public static final String BASE_URL =
+            Objects.requireNonNullElse(System.getenv("API_BASE_URL"), "http://localhost:8080");
+
+    /** A cabin's bookings, where guests book. */
+    protected static final String GUEST_BOOKINGS = "/api/cabins/{cabinId}/bookings";
 
     /** An id no cabin or booking will ever have. */
     protected static final long UNKNOWN_ID = 999_999_999L;

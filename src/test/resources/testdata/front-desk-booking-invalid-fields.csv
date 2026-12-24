@@ -1,0 +1,7 @@
+field,value,reason
+cabinId,null,must not be null
+checkIn,null,must not be null
+checkOut,null,must not be null
+guests,0,must be greater than or equal to 1
+guestName," ",must not be blank
+phone,"",must not be blank
