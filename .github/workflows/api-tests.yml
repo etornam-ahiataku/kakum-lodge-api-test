@@ -2,6 +2,7 @@ name: API tests
 
 on:
   push:
+  pull_request:
   # The API lives in another repository, so changes to it are picked up by the daily run
   # or by starting this workflow by hand for a branch of the API.
   schedule:
